@@ -225,6 +225,7 @@ void trystart(struct svc *svc)
       return;
     }
     argv[0] = runscript = firstrun ? "./start" : "./run";
+    svcmain.ranstop = 0; /* starting run: ./stop has not run yet */
     svcmain.flagstatus = firstrun ? svstatus_starting : svstatus_running;
     fd = 1;
   }
@@ -331,8 +332,12 @@ static void controller(void)
     case 'd':
       svc->flagwant = 1;
       svc->flagwantup = 0;
-      if (svc->pid)
-        stopsvc(svc,killgroup);
+      if (svc->pid) {
+        /* if ./stop is already running, let it finish instead of
+           killing it and running it again */
+        if (svc != &svcmain || !svc->ranstop)
+          stopsvc(svc,killgroup);
+      }
       else
         trystop(svc);
       announce();
