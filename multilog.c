@@ -16,6 +16,8 @@
 #include "timestamp.h"
 #include "wait.h"
 #include "closeonexec.h"
+#include "iopause.h"
+#include "ndelay.h"
 #include "env.h"
 #include "fd.h"
 #include "sig.h"
@@ -23,6 +25,15 @@
 #include "deepsleep.h"
 
 #define MAXLINE 1000
+
+/* Some kernels report a pipe with no writers as POLLHUP only, without
+   POLLIN, so treat HUP/ERR/NVAL as readable and let read() return the
+   real status (data, end of input, or error). */
+#ifdef IOPAUSE_POLL
+#define IOPAUSE_EOF (POLLHUP | POLLERR | POLLNVAL)
+#else
+#define IOPAUSE_EOF 0
+#endif
 
 extern int rename(const char *,const char *);
 
@@ -451,18 +462,33 @@ int flagforcerotate = 0;
 int flagnewline = 1;
 int flagfinalline = 0; /* waiting for the rest of the final line under exitasap */
 
+int selfpipe[2] = {-1,-1};
+
+void trigger(void)
+{
+  int ignored;
+  ignored = write(selfpipe[1],"",1);
+  (void)ignored;
+}
+
 void exitasap(void)
 {
   flagexitasap = 1;
+  trigger();
 }
 
 void forcerotate(void)
 {
   flagforcerotate = 1;
+  trigger();
 }
 
 int flushread(int fd,char *buf,int len)
 {
+  iopause_fd x[2];
+  struct taia deadline;
+  struct taia stamp;
+  char ch;
   int j;
 
   for (j = 0;j < cnum;++j)
@@ -475,23 +501,43 @@ int flushread(int fd,char *buf,int len)
   }
 
   if (!len) return 0;
-  if (flagexitasap) {
-    if (flagnewline) return 0;
-    /* Read the rest of the final line one byte at a time, but give up
-       if a signal interrupts the read: the writer may be gone forever,
-       and the retry on EINTR would otherwise block indefinitely. */
-    if (flagfinalline) return 0;
-    len = 1;
-    flagfinalline = 1;
+
+  for (;;) {
+    if (flagexitasap) {
+      if (flagnewline) return 0;
+      /* Wait for the rest of the final line, but give up if a signal
+         arrives while waiting: the writer may be gone forever. */
+      if (flagfinalline) return 0;
+      len = 1;
+      flagfinalline = 1;
+    }
+
+    x[0].fd = fd;
+    x[0].events = IOPAUSE_READ;
+    x[1].fd = selfpipe[0];
+    x[1].events = IOPAUSE_READ;
+    taia_now(&stamp);
+    taia_uint(&deadline,3600);
+    taia_add(&deadline,&stamp,&deadline);
+
+    sig_unblock(sig_term);
+    sig_unblock(sig_alarm);
+
+    iopause(x,2,&deadline,&stamp);
+
+    sig_block(sig_term);
+    sig_block(sig_alarm);
+
+    if (x[0].revents & (IOPAUSE_READ | IOPAUSE_EOF))
+      break; /* data, EOF, or error is ready: read it */
+
+    /* a signal arrived or the timeout expired: drain the self-pipe
+       and re-check the flags */
+    while (read(selfpipe[0],&ch,1) == 1)
+      ;
   }
 
-  sig_unblock(sig_term);
-  sig_unblock(sig_alarm);
-
   len = read(fd,buf,len);
-
-  sig_block(sig_term);
-  sig_block(sig_alarm);
 
   if (len <= 0) return len;
   flagfinalline = 0;
@@ -630,6 +676,13 @@ int main(int argc,char **argv)
   if (fdstartdir == -1)
     strerr_die2sys(111,FATAL,"unable to switch to current directory");
   closeonexec(fdstartdir);
+
+  if (pipe(selfpipe) == -1)
+    strerr_die2sys(111,FATAL,"unable to create pipe");
+  closeonexec(selfpipe[0]);
+  closeonexec(selfpipe[1]);
+  ndelay_on(selfpipe[0]);
+  ndelay_on(selfpipe[1]);
 
   sig_block(sig_term);
   sig_block(sig_alarm);
