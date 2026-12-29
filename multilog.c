@@ -16,7 +16,6 @@
 #include "timestamp.h"
 #include "wait.h"
 #include "closeonexec.h"
-#include "iopause.h"
 #include "ndelay.h"
 #include "env.h"
 #include "fd.h"
@@ -25,15 +24,6 @@
 #include "deepsleep.h"
 
 #define MAXLINE 1000
-
-/* Some kernels report a pipe with no writers as POLLHUP only, without
-   POLLIN, so treat HUP/ERR/NVAL as readable and let read() return the
-   real status (data, end of input, or error). */
-#ifdef IOPAUSE_POLL
-#define IOPAUSE_EOF (POLLHUP | POLLERR | POLLNVAL)
-#else
-#define IOPAUSE_EOF 0
-#endif
 
 extern int rename(const char *,const char *);
 
@@ -485,9 +475,6 @@ void forcerotate(void)
 
 int flushread(int fd,char *buf,int len)
 {
-  iopause_fd x[2];
-  struct taia deadline;
-  struct taia stamp;
   char ch;
   int j;
 
@@ -512,24 +499,17 @@ int flushread(int fd,char *buf,int len)
       flagfinalline = 1;
     }
 
-    x[0].fd = fd;
-    x[0].events = IOPAUSE_READ;
-    x[1].fd = selfpipe[0];
-    x[1].events = IOPAUSE_READ;
-    taia_now(&stamp);
-    taia_uint(&deadline,3600);
-    taia_add(&deadline,&stamp,&deadline);
-
     sig_unblock(sig_term);
     sig_unblock(sig_alarm);
 
-    iopause(x,2,&deadline,&stamp);
+    if (deepsleep_wait(fd,selfpipe[0]) & 1) {
+      sig_block(sig_term);
+      sig_block(sig_alarm);
+      break; /* data, EOF, or error is ready: read it */
+    }
 
     sig_block(sig_term);
     sig_block(sig_alarm);
-
-    if (x[0].revents & (IOPAUSE_READ | IOPAUSE_EOF))
-      break; /* data, EOF, or error is ready: read it */
 
     /* a signal arrived or the timeout expired: drain the self-pipe
        and re-check the flags */
