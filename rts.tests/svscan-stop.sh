@@ -2,7 +2,7 @@ echo '--- svc -d stops a restarted service'
 rm -rf test.sv/*
 catexe test.sv/run <<EOF
 #!/bin/sh
-sleep 999
+exec sleep 999
 EOF
 supervise test.sv &
 waituntil svup test.sv
