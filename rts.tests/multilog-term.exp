@@ -1,0 +1,4 @@
+--- multilog exits on TERM with a partial final line
+svscan exited
+partial-no-newline
+

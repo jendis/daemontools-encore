@@ -449,6 +449,7 @@ void c_quit(void)
 int flagexitasap = 0;
 int flagforcerotate = 0;
 int flagnewline = 1;
+int flagfinalline = 0; /* waiting for the rest of the final line under exitasap */
 
 void exitasap(void)
 {
@@ -476,7 +477,12 @@ int flushread(int fd,char *buf,int len)
   if (!len) return 0;
   if (flagexitasap) {
     if (flagnewline) return 0;
+    /* Read the rest of the final line one byte at a time, but give up
+       if a signal interrupts the read: the writer may be gone forever,
+       and the retry on EINTR would otherwise block indefinitely. */
+    if (flagfinalline) return 0;
     len = 1;
+    flagfinalline = 1;
   }
 
   sig_unblock(sig_term);
@@ -488,6 +494,7 @@ int flushread(int fd,char *buf,int len)
   sig_block(sig_alarm);
 
   if (len <= 0) return len;
+  flagfinalline = 0;
   flagnewline = (buf[len - 1] == '\n');
   return len;
 }
