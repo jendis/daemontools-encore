@@ -24,6 +24,13 @@ Fix supervise removing "status" before locking the service.
 
 Fix initialization of uptime on down service with log.
 
+Fixed svscan shutdown with a service whose ./stop script takes longer than
+one second: repeated SIGTERMs no longer kill and repeatedly restart the
+script. svc -d no longer terminates a running ./stop script (use svc -k for
+that, and for a ./stop script which otherwise prevents supervise from
+exiting). Other ./stop behavior, including its once-only behavior over
+repeated svc -o cycles, is unchanged.
+
 Changes in daemontools-encore-1.10
 ==================================
 

@@ -33,6 +33,7 @@ struct svc
   int flagpaused;
   struct taia when;
   int ranstop;
+  int flagstoprun;
 };
 
 const char *dir;
@@ -251,6 +252,7 @@ void trystop(struct svc *svc)
   if ((f = forkexecve(svc,argv,1)) < 0)
     return;
   svc->ranstop = 1;
+  svc->flagstoprun = 1;
   pidchange(svc,"start",0,f);
   deepsleep(1);
 }
@@ -285,6 +287,7 @@ static void reaper(void)
     else
       continue;
     svc->pid = 0;
+    svc->flagstoprun = 0;
     if ((svc == &svcmain && svc->flagstatus == svstatus_starting && (wait_crashed(wstat) || wait_exitcode(wstat) != 0))
         || (!wait_crashed(wstat) && wait_exitcode(wstat) == 100)) {
       svc->flagwantup = 0;
@@ -331,8 +334,12 @@ static void controller(void)
     case 'd':
       svc->flagwant = 1;
       svc->flagwantup = 0;
-      if (svc->pid)
-        stopsvc(svc,killgroup);
+      if (svc->pid) {
+        /* if ./stop is already running, let it finish instead of
+           killing it and running it again */
+        if (svc != &svcmain || !svc->flagstoprun)
+          stopsvc(svc,killgroup);
+      }
       else
         trystop(svc);
       announce();

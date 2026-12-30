@@ -1,0 +1,3 @@
+--- supervise runs stop only once for once-only services
+stopped
+

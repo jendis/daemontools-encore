@@ -1,0 +1,8 @@
+--- svc -d stops a restarted service
+100
+100
+
+--- svscan exits after running stop scripts
+svscan exited
+stop ran
+
