@@ -1,7 +1,6 @@
 # not tested:
 
 # multilog handles TERM
-# multilog handles ALRM
 # multilog handles out-of-memory
 # multilog handles log directories
 # multilog matches only first 1000 characters of long lines
@@ -47,3 +46,27 @@ uniq -c < test.status | sed 's/[ 	]*[ 	]/_/g'
 
 echo '--- multilog t has the right format'
 ( echo ONE; echo TWO ) | multilog t e 2>&1 | sed 's/[0-9a-f]/x/g'
+
+echo '--- multilog rotates on ALRM while waiting for input'
+rm -rf alrm.log
+( echo one; sleep 10 ) | multilog ./alrm.log &
+multilogpid=$!
+n=0
+while ! grep -q one alrm.log/current 2>/dev/null && [ $n -lt 10 ]; do
+  sleep 1
+  n=$((n+1))
+done
+kill -ALRM $multilogpid
+n=0
+while ! ls alrm.log/@*.s >/dev/null 2>&1 && [ $n -lt 10 ]; do
+  sleep 1
+  n=$((n+1))
+done
+if ls alrm.log/@*.s >/dev/null 2>&1; then
+  cat alrm.log/@*.s
+else
+  echo 'ALRM rotation failed'
+fi
+kill $multilogpid 2>/dev/null
+wait $multilogpid 2>/dev/null
+rm -rf alrm.log

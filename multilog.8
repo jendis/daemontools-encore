@@ -35,6 +35,13 @@ If
 .B multilog
 receives a TERM signal, it will read and process data until the next newline,
 and then exit, leaving stdin at the first byte of data it has not processed.
+
+If another TERM or ALRM signal arrives while
+.B multilog
+is waiting for the rest of that final line, then
+.B multilog
+instead processes the partial line as it would on end of input,
+appending a newline, and exits.
 .SH SELECTING LINES
 Each line is initially selected. The following actions change this:
 .TP

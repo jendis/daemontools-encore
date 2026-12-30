@@ -40,3 +40,5 @@ _997_
 --- multilog t has the right format
 @xxxxxxxxxxxxxxxxxxxxxxxx ONE
 @xxxxxxxxxxxxxxxxxxxxxxxx TWO
+--- multilog rotates on ALRM while waiting for input
+one

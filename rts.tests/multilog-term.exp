@@ -1,0 +1,10 @@
+--- multilog exits on TERM with a partial final line
+svscan exited
+first
+partial-no-newline
+
+--- multilog exits on TERM with a leaked final-line writer
+svscan exited
+second
+partial-leaked
+

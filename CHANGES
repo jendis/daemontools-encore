@@ -31,6 +31,11 @@ that, and for a ./stop script which otherwise prevents supervise from
 exiting). Other ./stop behavior, including its once-only behavior over
 repeated svc -o cycles, is unchanged.
 
+Fixed shutdown of multilog when its input stops in the middle of a final
+line. If another signal interrupts that wait, the partial line is logged
+with an appended newline and multilog exits as on end of input. ALRM still
+rotates logs immediately while multilog is waiting for input.
+
 Changes in daemontools-encore-1.10
 ==================================
 
