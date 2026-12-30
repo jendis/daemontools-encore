@@ -26,6 +26,7 @@ struct {
   unsigned long ino;
   int flagactive;
   int flaglog;
+  int flaglogstop; /* log supervise was asked to stop */
   int pid; /* 0 if not running */
   int pidlog; /* 0 if not running */
   int pi[2]; /* defined if flaglog */
@@ -77,6 +78,7 @@ void start(const char *fn)
     x[i].pid = 0;
     x[i].pidlog = 0;
     x[i].flaglog = 0;
+    x[i].flaglogstop = 0;
 
     fnlen = str_len(fn);
     if (fnlen <= 255) {
@@ -154,8 +156,16 @@ void start(const char *fn)
   else
     if (x[i].flaglog && x[i].pidlog) {
       all_stopped = 0;
-      if (exit_asap && !x[i].pid)
+      if (exit_asap && !x[i].pid) {
+        /* Let the log supervise process dx before causing EOF, otherwise
+           it could restart a logger which exited normally. */
+        if (x[i].flaglogstop && x[i].pi[1] >= 0) {
+          close(x[i].pi[1]);
+          x[i].pi[1] = -1;
+        }
+        x[i].flaglogstop = 1;
         kill(x[i].pidlog,SIGTERM);
+      }
     }
 }
 

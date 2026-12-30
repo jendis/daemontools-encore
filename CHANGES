@@ -36,6 +36,11 @@ line. If another signal interrupts that wait, the partial line is logged
 with an appended newline and multilog exits as on end of input. ALRM still
 rotates logs immediately while multilog is waiting for input.
 
+svscan now closes its copy of each service log pipe's write end during
+shutdown. After the remaining writers exit, multilog sees end of input and
+finishes a partial final line normally. The repeated-signal exit remains a
+fallback for services which leave writer descriptors open.
+
 Changes in daemontools-encore-1.10
 ==================================
 
