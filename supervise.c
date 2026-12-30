@@ -123,7 +123,7 @@ static int forkexecve(struct svc *svc,const char *argv[],int fd)
       sig_uncatch(sig_cont);
       if (stat_exists("no-setsid") == 0)
 	setsid();	       /* shouldn't fail; if it does, too bad */
-      if (fd >= 0 && logpipe[0] >= 0) {
+      if (fd >= 0 && logpipe[0] >= 0 && logpipe[fd] >= 0) {
 	dup2(logpipe[fd],fd);
 	close(logpipe[0]);
 	close(logpipe[1]);
@@ -404,7 +404,7 @@ void doit(void)
     x[1].fd = fdcontrol;
     x[1].events = IOPAUSE_READ;
     taia_now(&stamp);
-    taia_uint(&deadline,3600);
+    taia_uint(&deadline, flagexit && !svcmain.pid && svclog.pid ? 1 : 3600);
     taia_add(&deadline,&stamp,&deadline);
     iopause(x,2,&deadline,&stamp);
 
@@ -416,10 +416,18 @@ void doit(void)
     reaper();
     controller();
 
-    if (flagexit
-	&& svcmain.flagstatus == svstatus_stopped
-	&& (svclog.flagstatus == svstatus_running || svclog.flagstatus == svstatus_started))
+    if (flagexit && !svcmain.pid && svclog.pid) {
+      /* The main service, including ./stop, is down for good. Close our
+         copy of the log pipe write end so the log process can see end of
+         input once any remaining writers have exited, and keep TERMing
+         it so it can finish a partial final line even if a writer
+         descriptor stays open. */
+      if (logpipe[1] >= 0) {
+        close(logpipe[1]);
+        logpipe[1] = -1;
+      }
       stopsvc(&svclog,1);
+    }
   }
 }
 

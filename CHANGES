@@ -41,6 +41,14 @@ shutdown. After the remaining writers exit, multilog sees end of input and
 finishes a partial final line normally. The repeated-signal exit remains a
 fallback for services which leave writer descriptors open.
 
+supervise now also closes its copy of the log pipe write end during shutdown
+for services whose ./log is an executable file, once the main service
+including ./stop has exited, and sends the log service a TERM every second
+until it exits. multilog therefore finishes a partial final line on end of
+input there too, with the repeated signal remaining the fallback for
+leaked writer descriptors. svc -x now stops the log service once the main
+service has gone down, so supervise exits as documented.
+
 Changes in daemontools-encore-1.10
 ==================================
 

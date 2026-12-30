@@ -1,0 +1,13 @@
+--- supervise stops a log with a partial final line on svc -dx
+supervise exited
+hello
+partial
+
+--- supervise stops a log with a leaked final-line writer on svc -dx
+supervise exited
+again
+partial-leak
+
+--- supervise exits on svc -x after run exits by itself
+supervise exited
+
